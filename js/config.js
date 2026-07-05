@@ -6,7 +6,7 @@
 
 window.BETO_CONFIG = {
   apiBaseUrl: localStorage.getItem("beto.apiBaseUrl") || "https://promotions-monitor.replit.app/api",
-  apiKey: localStorage.getItem("beto.apiKey") || "",
+  apiKey: localStorage.getItem("beto.apiKey") || "pm_342a3762860dedc014042ec3208285c79a885495a2163fca",
   // Only LLM-verified promotions have offer fields populated.
   confidenceScore: "High"
 };
