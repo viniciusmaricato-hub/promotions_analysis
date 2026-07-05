@@ -1,8 +1,10 @@
 /* BetoAI — Ofertas landing: paginated feed (3 per page, prev/next + page numbers,
-   page-size dropdown). Offer data mirrors the design handoff; `url` is a
-   placeholder until real source-post links are wired in. */
+   page-size dropdown). Offers are fetched from the Promotions Monitor API
+   (js/api.js + js/config.js) with server-side pagination; when the API is
+   unreachable or no key is configured, the feed falls back to this bundled
+   sample data from the design handoff. */
 
-const OFFERS = [
+const SAMPLE_OFFERS = [
   {
     op: "Betano", initial: "B", type: "Odds Turbinadas",
     reward: "Odds turbinadas até 10.0",
@@ -87,14 +89,32 @@ const OFFERS = [
 
 const PAGE_SIZE_OPTIONS = [3, 5, 10];
 
-const state = { pageIndex: 0, pageSize: 3 };
+const state = { pageIndex: 0, pageSize: 3, apiDown: false };
 
 const feedEl = document.getElementById("feed");
 const pagerEl = document.getElementById("pager");
 const rangeEl = document.getElementById("pager-range");
+const statusEl = document.getElementById("feed-status");
 const sizeButton = document.getElementById("page-size-button");
 const sizeLabel = document.getElementById("page-size-label");
 const sizeMenu = document.getElementById("page-size-menu");
+
+/* Fetch one page from the API (server-side pagination). Once the API fails,
+   stay on the sample data for the rest of the session instead of retrying
+   on every page turn. */
+async function getPage(pageIndex, pageSize) {
+  if (!state.apiDown) {
+    try {
+      const { offers, total } = await window.BetoApi.fetchPromotions({ page: pageIndex + 1, pageSize });
+      return { offers, total };
+    } catch (err) {
+      console.warn("Falha ao buscar promoções na API; usando dados de exemplo.", err);
+      state.apiDown = true;
+    }
+  }
+  const start = pageIndex * pageSize;
+  return { offers: SAMPLE_OFFERS.slice(start, start + pageSize), total: SAMPLE_OFFERS.length };
+}
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -135,16 +155,24 @@ function renderCard(offer) {
   return card;
 }
 
-function render() {
-  const totalPages = Math.max(1, Math.ceil(OFFERS.length / state.pageSize));
-  state.pageIndex = Math.min(state.pageIndex, totalPages - 1);
+let renderSeq = 0;
 
+async function render() {
+  const seq = ++renderSeq;
+  const { offers, total } = await getPage(state.pageIndex, state.pageSize);
+  if (seq !== renderSeq) return; // a newer page request superseded this one
+
+  const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+  if (state.pageIndex > totalPages - 1) {
+    state.pageIndex = totalPages - 1;
+    return render();
+  }
   const start = state.pageIndex * state.pageSize;
-  const pageOffers = OFFERS.slice(start, start + state.pageSize);
 
-  feedEl.replaceChildren(...pageOffers.map(renderCard));
-  rangeEl.textContent = `${start + 1}–${Math.min(OFFERS.length, start + state.pageSize)} de ${OFFERS.length}`;
+  feedEl.replaceChildren(...offers.map(renderCard));
+  rangeEl.textContent = `${start + 1}–${Math.min(total, start + offers.length)} de ${total}`;
   sizeLabel.textContent = `${state.pageSize} por página`;
+  statusEl.hidden = !state.apiDown;
 
   const prev = el("button", "pager__nav", "‹");
   prev.type = "button";

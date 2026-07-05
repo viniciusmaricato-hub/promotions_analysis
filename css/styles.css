@@ -149,6 +149,13 @@ body {
   color: var(--text-faint);
 }
 
+.feed-status {
+  margin: 0;
+  padding: 0 16px 12px;
+  font: 400 11px/1.4 var(--font-nova);
+  color: var(--text-faint);
+}
+
 /* Offer cards */
 .feed {
   display: flex;
